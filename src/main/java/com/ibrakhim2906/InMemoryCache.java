@@ -1,9 +1,16 @@
 package com.ibrakhim2906;
 
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class InMemoryCache<K, V> {
+
+    // stats
+    private Long hits;
+    private Long misses;
+    private Long evictions;
+    private Long expirations;
 
     private Map<K, CacheEntry<V>> store;
     private final int capacity;
@@ -14,19 +21,23 @@ public class InMemoryCache<K, V> {
         }
         store = new LinkedHashMap<>(capacity, 0.75f, true);
         this.capacity = capacity;
+
+        this.hits=0L;
+        this.misses=0L;
+        this.evictions=0L;
+        this.expirations=0L;
     }
 
     public InMemoryCache() {
         this(1000);
     }
 
-    public void put(K key, V value) {
+    public synchronized void put(K key, V value) {
         store.put(key, new CacheEntry<V>(value, 0L));
-
         evictIfNeeded();
     }
 
-    public void put(K key, V value, long ttlMillis) {
+    public synchronized void put(K key, V value, long ttlMillis) {
         if (ttlMillis <= 0) {
             store.remove(key);
             return;
@@ -37,38 +48,76 @@ public class InMemoryCache<K, V> {
         evictIfNeeded();
     }
 
-    public V get(K key) {
+    public synchronized V get(K key) {
         CacheEntry<V> cacheEntry = store.get(key);
 
         if (cacheEntry == null) {
+            misses++;
             return null;
         }
 
         if (cacheEntry.isExpired()) {
+            misses++;
+            expirations++;
             store.remove(key);
             return null;
         }
 
+        hits++;
         return cacheEntry.getValue();
     }
 
-    public void remove(K key) {
+    public synchronized void remove(K key) {
         store.remove(key);
     }
 
-    public int size() {
+    public synchronized int size() {
         return store.size();
+    }
+
+    public synchronized int cleanupExpired() {
+        int counter=0;
+        Iterator<Map.Entry<K, CacheEntry<V>>> iterator = store.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<K, CacheEntry<V>> entry = iterator.next();
+            if (entry.getValue().isExpired()) {
+                iterator.remove();
+                counter++;
+                expirations++;
+            }
+        }
+        return counter;
     }
 
     // HELPERS
     private void evictIfNeeded() {
-        if (store.size() > capacity) {
+        while (store.size() > capacity) {
+            evictions++;
             store.remove(firstEntryKey());
         }
     }
+
     private K firstEntryKey() {
         return store.entrySet().iterator().next().getKey();
     }
 
+    public Long getHits() {
+        return hits;
+    }
 
+    public Long getExpirations() {
+        return expirations;
+    }
+
+    public Long getMisses() {
+        return misses;
+    }
+
+    public Long getEvictions() {
+        return evictions;
+    }
+
+    public double hitRate() {
+        return (double) hits/(hits+misses);
+    }
 }
