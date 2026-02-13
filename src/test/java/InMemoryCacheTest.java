@@ -1,11 +1,11 @@
-import com.ibrakhim2906.CacheEntry;
 import com.ibrakhim2906.InMemoryCache;
-import jdk.jfr.Threshold;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -104,5 +104,46 @@ class InMemoryCacheTest {
         assertEquals(1, cache.size());
     }
 
+    @Test // GetOrCompute
+    void getOrComputeOnce() {
+        AtomicInteger counter = new AtomicInteger();
+
+        InMemoryCache<Integer, String> cache = new InMemoryCache<>(2);
+
+        Supplier<String> loader = () -> {
+            counter.incrementAndGet();
+            return "info";
+        };
+
+        cache.getOrCompute(1, loader);
+        cache.getOrCompute(1, loader);
+
+        assertEquals(1, cache.size());
+        assertEquals(1, counter.get());
+        assertEquals("info", cache.get(1));
+    }
+
+    @Test // GetOrCompute with ttl
+    void getOrComputeOnceWithTTL() throws InterruptedException{
+        AtomicInteger counter = new AtomicInteger();
+
+        InMemoryCache<Integer, String> cache = new InMemoryCache<>();
+
+        Supplier<String> loader = () -> {
+            counter.incrementAndGet();
+            return "info";
+        };
+
+        cache.getOrCompute(1, 100L, loader);
+        cache.getOrCompute(1, 100L, loader);
+
+        assertEquals(1, cache.size());
+
+        Thread.sleep(100);
+
+        cache.getOrCompute(1, 100L, loader);
+
+        assertEquals(2, counter.get());
+    }
 
 }

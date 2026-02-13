@@ -3,6 +3,7 @@ package com.ibrakhim2906;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 public class InMemoryCache<K, V> {
 
@@ -33,7 +34,7 @@ public class InMemoryCache<K, V> {
     }
 
     public synchronized void put(K key, V value) {
-        store.put(key, new CacheEntry<V>(value, 0L));
+        store.put(key, new CacheEntry<>(value, 0L));
         evictIfNeeded();
     }
 
@@ -43,7 +44,7 @@ public class InMemoryCache<K, V> {
             return;
         }
 
-        store.put(key, new CacheEntry<V>(value, System.currentTimeMillis() + ttlMillis));
+        store.put(key, new CacheEntry<>(value, System.currentTimeMillis() + ttlMillis));
 
         evictIfNeeded();
     }
@@ -87,6 +88,40 @@ public class InMemoryCache<K, V> {
             }
         }
         return counter;
+    }
+
+    public synchronized V getOrCompute(K key, Supplier<V> loader) {
+        V cached = get(key);
+
+        if (cached!=null) {
+            return cached;
+        }
+
+        V value = loader.get();
+
+        if (value!=null) {
+            put(key, value);
+            return value;
+        }
+
+        return null;
+    }
+
+    public synchronized V getOrCompute(K key, Long ttlMillis, Supplier<V> loader) {
+        V cached = get(key);
+
+        if (cached!=null) {
+            return cached;
+        }
+
+        V value = loader.get();
+
+        if (value!=null) {
+            put(key, value, ttlMillis);
+            return value;
+        }
+
+        return null;
     }
 
     // HELPERS
