@@ -5,28 +5,30 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
-public class InMemoryCache<K, V> {
+public class InMemoryCache<K, V> implements Cache<K, V> {
 
     // stats
-    private Long hits;
-    private Long misses;
-    private Long evictions;
-    private Long expirations;
+    private long hits;
+    private long misses;
+    private long evictions;
+    private long expirations;
 
     private Map<K, CacheEntry<V>> store;
     private final int capacity;
 
     public InMemoryCache(int capacity) {
         if (capacity <= 0) {
-            throw new IllegalArgumentException("Capacity cannot be less or equal to 0");
+            throw new IllegalArgumentException(
+                "Capacity cannot be less or equal to 0"
+            );
         }
         store = new LinkedHashMap<>(capacity, 0.75f, true);
         this.capacity = capacity;
 
-        this.hits=0L;
-        this.misses=0L;
-        this.evictions=0L;
-        this.expirations=0L;
+        this.hits = 0;
+        this.misses = 0;
+        this.evictions = 0;
+        this.expirations = 0;
     }
 
     public InMemoryCache() {
@@ -34,7 +36,7 @@ public class InMemoryCache<K, V> {
     }
 
     public synchronized void put(K key, V value) {
-        store.put(key, new CacheEntry<>(value, 0L));
+        store.put(key, new CacheEntry<>(value, 0));
         evictIfNeeded();
     }
 
@@ -44,7 +46,10 @@ public class InMemoryCache<K, V> {
             return;
         }
 
-        store.put(key, new CacheEntry<>(value, System.currentTimeMillis() + ttlMillis));
+        store.put(
+            key,
+            new CacheEntry<>(value, System.currentTimeMillis() + ttlMillis)
+        );
 
         evictIfNeeded();
     }
@@ -77,8 +82,10 @@ public class InMemoryCache<K, V> {
     }
 
     public synchronized int cleanupExpired() {
-        int counter=0;
-        Iterator<Map.Entry<K, CacheEntry<V>>> iterator = store.entrySet().iterator();
+        int counter = 0;
+        Iterator<Map.Entry<K, CacheEntry<V>>> iterator = store
+            .entrySet()
+            .iterator();
         while (iterator.hasNext()) {
             Map.Entry<K, CacheEntry<V>> entry = iterator.next();
             if (entry.getValue().isExpired()) {
@@ -93,13 +100,13 @@ public class InMemoryCache<K, V> {
     public synchronized V getOrCompute(K key, Supplier<V> loader) {
         V cached = get(key);
 
-        if (cached!=null) {
+        if (cached != null) {
             return cached;
         }
 
         V value = loader.get();
 
-        if (value!=null) {
+        if (value != null) {
             put(key, value);
             return value;
         }
@@ -107,16 +114,20 @@ public class InMemoryCache<K, V> {
         return null;
     }
 
-    public synchronized V getOrCompute(K key, Long ttlMillis, Supplier<V> loader) {
+    public synchronized V getOrCompute(
+        K key,
+        Long ttlMillis,
+        Supplier<V> loader
+    ) {
         V cached = get(key);
 
-        if (cached!=null) {
+        if (cached != null) {
             return cached;
         }
 
         V value = loader.get();
 
-        if (value!=null) {
+        if (value != null) {
             put(key, value, ttlMillis);
             return value;
         }
@@ -136,23 +147,27 @@ public class InMemoryCache<K, V> {
         return store.entrySet().iterator().next().getKey();
     }
 
-    public Long getHits() {
+    public long getHits() {
         return hits;
     }
 
-    public Long getExpirations() {
+    public long getExpirations() {
         return expirations;
     }
 
-    public Long getMisses() {
+    public long getMisses() {
         return misses;
     }
 
-    public Long getEvictions() {
+    public long getEvictions() {
         return evictions;
     }
 
     public double hitRate() {
-        return (double) hits/(hits+misses);
+        long total = hits + misses;
+        if (total == 0) {
+            return 0.0;
+        }
+        return (double) hits / total;
     }
 }
